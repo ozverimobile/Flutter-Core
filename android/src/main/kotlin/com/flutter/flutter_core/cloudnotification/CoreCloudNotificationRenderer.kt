@@ -46,7 +46,8 @@ internal object CoreCloudNotificationRenderer {
             CoreCloudNotificationLog.w("Bildirim gösterilmedi: bildirim izni yok (${payload.notificationId})")
             return
         }
-        val builder = NotificationCompat.Builder(context, resolveChannel(context, payload))
+        val channelId = resolveChannel(context, payload)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(resolveSmallIcon(context, payload.smallIcon))
             .setContentTitle(payload.title)
             .setContentText(payload.body)
@@ -67,9 +68,11 @@ internal object CoreCloudNotificationRenderer {
             builder.setLargeIcon(image)
                 .setStyle(NotificationCompat.BigPictureStyle().bigPicture(image).bigLargeIcon(null as Bitmap?))
         }
+        // Uygulamanın süsleme kancası (CoreCloudNotificationStyle); id dönerse bildirim o id ile gösterilir.
+        val notificationId = CoreCloudNotificationStyle.decorate(context, payload, channelId, builder) ?: payload.androidNotificationId
         val group = CoreCloudNotificationGrouping.groupOf(payload.data)
         group?.let { builder.setGroup(it) }
-        compat.notify(payload.androidNotificationId, builder.build())
+        compat.notify(notificationId, builder.build())
         group?.let { showGroupSummary(context, compat, payload, it) }
     }
 
