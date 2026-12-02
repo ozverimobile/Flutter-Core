@@ -480,6 +480,30 @@ CoreCloudNotificationGrouping.resolver = { data ->
 
 Resolver hata atarsa bildirim gruplanmadan gösterilir.
 
+#### Bildirimi süsleme (konuşma bildirimi, büyük ikon)
+
+**Android:** `CoreCloudNotificationStyle.decorator` verilirse SDK bildirimi çizdikten sonra, göstermeden hemen önce `NotificationCompat.Builder`'ı ona verir. Uygulama stil (`MessagingStyle`), büyük ikon, kısayol (`setShortcutId`) ya da `LocusId` gibi alanları değiştirebilir. Süsleyici bir id dönerse bildirim o id ile gösterilir; aynı id önceki bildirimi günceller (ör. sohbet başına tek bildirim). `null` dönerse SDK'nın id'si kullanılır. Gruplamada olduğu gibi `Application.onCreate` içinde verilir; hata atan süsleyici yok sayılır.
+
+```kotlin
+import com.flutter.flutter_core.cloudnotification.CoreCloudNotificationDecorator
+import com.flutter.flutter_core.cloudnotification.CoreCloudNotificationStyle
+
+CoreCloudNotificationStyle.decorator = CoreCloudNotificationDecorator { request, builder ->
+    builder.setLargeIcon(logoOf(request.data["moduleId"]))
+    null // SDK'nın id'si
+}
+```
+
+**iOS:** extension sınıfı `contentToDeliver(_:)`'ı ezerek teslim edilecek içeriği yenisiyle değiştirebilir; ör. Communication Notification için `try content.updating(from: intent)`. `willDeliver(_:)`'dan sonra, süre dolarken de çağrılır; içinde ağ isteği yapılmamalı.
+
+```swift
+final class NotificationService: CoreCloudNotificationService {
+  override func contentToDeliver(_ content: UNMutableNotificationContent) -> UNNotificationContent {
+    (try? content.updating(from: makeIntent(content))) ?? content
+  }
+}
+```
+
 #### Gelen arama push'u (VoIP, iOS)
 
 SDK PushKit'e kaydolmaz; Apple her VoIP push'ta aynı çağrıda CallKit'e arama raporlanmasını istediği için `PKPushRegistry` uygulamada kalır. Uygulama token'ı SDK'ya verir, SDK token'ı cihaz kaydına bağlar (`PUT /api/apps/{appId}/devices/{deviceId}/voip-token`; her yeni `POST /devices`'tan sonra yeniden):
