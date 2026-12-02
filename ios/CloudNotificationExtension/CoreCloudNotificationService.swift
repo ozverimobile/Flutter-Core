@@ -48,6 +48,14 @@ open class CoreCloudNotificationService: UNNotificationServiceExtension {
   /// Alt sınıflar içeriği değiştirmek isterse (ör. kategori, metin) ezebilir; teslimden hemen önce çağrılır.
   open func willDeliver(_ content: UNMutableNotificationContent) {}
 
+  /// Teslim edilecek içerik. Alt sınıflar içeriği yenisiyle değiştirmek isterse ezer; ör. Communication
+  /// Notification için `try content.updating(from: INSendMessageIntent)` (yeni bir içerik döner,
+  /// [willDeliver] gibi yerinde değiştirilemez). [willDeliver]'dan sonra, süre dolarken de
+  /// çağrılır; uzun iş (ağ) yapılmamalı. Varsayılan: içerik olduğu gibi.
+  open func contentToDeliver(_ content: UNMutableNotificationContent) -> UNNotificationContent {
+    content
+  }
+
   private func attachImage(from url: URL, to content: UNMutableNotificationContent) {
     let semaphore = DispatchSemaphore(value: 0)
     URLSession.shared.downloadTask(with: url) { location, _, error in
@@ -75,6 +83,6 @@ open class CoreCloudNotificationService: UNNotificationServiceExtension {
     lock.unlock()
     guard let handler, let content = bestAttemptContent else { return }
     willDeliver(content)
-    handler(content)
+    handler(contentToDeliver(content))
   }
 }

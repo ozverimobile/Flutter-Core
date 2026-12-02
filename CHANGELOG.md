@@ -1,3 +1,7 @@
+## 2.0.15 - 2026-12-02
+
+* CloudNotification: bildirim süsleme kancaları (Android decorator, iOS contentToDeliver) (#100)
+
 ## 2.0.14 - 2026-11-27
 
 * Core.updateStalenessDays: Play güncellemesinin cihaza kaç gündür sunulduğu (Android) (#99)
