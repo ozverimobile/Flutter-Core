@@ -182,9 +182,9 @@ class CoreImageViewer extends StatelessWidget {
     this.indicatorPadding = EdgeInsets.zero,
     this.headers,
     this.controller,
+    this.isSecure = false,
     super.key,
   }) : _imageType = _ImageType.memory,
-       isSecure = false,
        cache = false,
        cacheKey = null,
        _images = images;
@@ -224,11 +224,15 @@ class CoreImageViewer extends StatelessWidget {
     if (_images.isEmpty) return child;
     return _AnimationWrapper<int>(
       openBuilder: (_, __) {
-        final isSecureIOSNetworkImage = isSecure && context.theme.platform == TargetPlatform.iOS && _imageType == _ImageType.network && _images.every((element) => element is String);
+        final isSecureNetworkImage = isSecure && _imageType == _ImageType.network && _images.every((element) => element is String);
+        // Bos bayt dizisi gizlenecek bir sey tasimaz; normal goruntuleyici
+        // errorBuilder ile yedegi gosterir.
+        final isSecureMemoryImage = isSecure && _imageType == _ImageType.memory && _images.every((element) => element is Uint8List && element.isNotEmpty);
 
-        if (isSecureIOSNetworkImage) {
+        if (context.theme.platform == TargetPlatform.iOS && (isSecureNetworkImage || isSecureMemoryImage)) {
           return CupertinoSecureImageViewer(
-            imageUrls: _images as List<String>,
+            imageUrls: isSecureNetworkImage ? _images as List<String> : const <String>[],
+            imageBytes: isSecureMemoryImage ? _images as List<Uint8List> : const <Uint8List>[],
             headers: headers,
             onClose: Navigator.of(context).pop,
             cache: cache,
@@ -236,8 +240,8 @@ class CoreImageViewer extends StatelessWidget {
           );
         }
 
-        final isSecureAndroidNetworkImage = isSecure && context.theme.platform == TargetPlatform.android && _imageType == _ImageType.network && _images.every((element) => element is String);
-        if (isSecureAndroidNetworkImage) {
+        // FLAG_SECURE gorselin turune bakmaz; pencerenin tamamini korur.
+        if (context.theme.platform == TargetPlatform.android && (isSecureNetworkImage || isSecureMemoryImage)) {
           unawaited(AndroidScreenshotBlocker.setEnabled(true));
         }
         return _CoreImageViewer(
@@ -755,8 +759,22 @@ class _KeyMotionGestureDetector extends StatelessWidget {
 }
 
 class CupertinoSecureImageViewer extends StatelessWidget {
-  const CupertinoSecureImageViewer({required this.imageUrls, required this.onClose, super.key, this.headers, this.cache = true, this.cacheKey});
+  const CupertinoSecureImageViewer({
+    required this.imageUrls,
+    required this.onClose,
+    super.key,
+    this.imageBytes = const <Uint8List>[],
+    this.headers,
+    this.cache = true,
+    this.cacheKey,
+  });
+
+  /// Sunucu gorselleri. [imageBytes] doluysa bos verilir.
   final List<String> imageUrls;
+
+  /// Bellekteki gorseller (ornegin API'den bayt olarak gelen profil
+  /// fotografi). Doluysa [imageUrls] yerine bunlar gosterilir.
+  final List<Uint8List> imageBytes;
   final Map<String, String>? headers;
   final VoidCallback? onClose;
   final bool cache;
@@ -772,7 +790,7 @@ class CupertinoSecureImageViewer extends StatelessWidget {
     return UiKitView(
       viewType: 'secure_image_viewer', // AppDelegate'teki ID ile aynı olmalı
       layoutDirection: TextDirection.ltr,
-      creationParams: {'imageUrls': _imageUrls, 'headers': headers},
+      creationParams: {'imageUrls': _imageUrls, 'imageBytes': imageBytes, 'headers': headers},
       creationParamsCodec: const StandardMessageCodec(),
       onPlatformViewCreated: (int id) {
         // Kanalı dinlemeye başla

@@ -1,3 +1,7 @@
+## 2.0.16 - 2026-12-08
+
+* CoreImageViewer.memory: isSecure desteği (ekran görüntüsü engeli) (#101)
+
 ## 2.0.15 - 2026-12-02
 
 * CloudNotification: bildirim süsleme kancaları (Android decorator, iOS contentToDeliver) (#100)

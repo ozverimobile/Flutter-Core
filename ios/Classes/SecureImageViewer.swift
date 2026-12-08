@@ -52,10 +52,12 @@ class SSProtectorNativeView: NSObject, FlutterPlatformView {
         channel = FlutterMethodChannel(name: "com.cwa.ssprotector/view_\(viewId)", binaryMessenger: messenger)
 
         var imageUrls: [String] = []
+        var imageDatas: [Data] = []
         var headers: [String: String]? = nil
 
         if let params = args as? [String: Any] {
             if let urls = params["imageUrls"] as? [String] { imageUrls = urls }
+            if let bytes = params["imageBytes"] as? [FlutterStandardTypedData] { imageDatas = bytes.map { $0.data } }
             if let h = params["headers"] as? [String: String] { headers = h }
         }
 
@@ -65,6 +67,7 @@ class SSProtectorNativeView: NSObject, FlutterPlatformView {
         // ✅ Kapanışta protection kapat
         let swiftUIView = SSProtector(
             imageUrls: imageUrls,
+            imageDatas: imageDatas,
             onClose: { [weak self] in
                 guard let self = self else { return }
                 self.disablePrivacyProtection()          // 🔥 kritik
@@ -231,8 +234,14 @@ public final class AsyncAuthHeaderModifier: AsyncImageDownloadRequestModifier {
 
 // MARK: - 4. SwiftUI View (SSProtector)
 // MARK: - 4. SwiftUI View (SSProtector)
+// Sayfa kaynagi: sunucu adresi ya da bellekteki gorsel (Flutter'dan bayt).
+enum SecureImageSource: Equatable {
+    case url(String)
+    case data(Data)
+}
+
 struct SSProtector: View {
-    let imageUrls: [String]
+    let sources: [SecureImageSource]
     var onClose: (() -> Void)?
 
     @State private var selection: Int = 0
@@ -244,10 +253,13 @@ struct SSProtector: View {
 
     init(
         imageUrls: [String] = [],
+        imageDatas: [Data] = [],
         onClose: (() -> Void)? = nil,
         headers: [String: String]? = nil
     ) {
-        self.imageUrls = imageUrls
+        self.sources = imageDatas.isEmpty
+            ? imageUrls.map { SecureImageSource.url($0) }
+            : imageDatas.map { SecureImageSource.data($0) }
         self.onClose = onClose
       
         if headers != nil && KingfisherManager.shared.defaultOptions.isEmpty  {
@@ -269,9 +281,9 @@ struct SSProtector: View {
 
             // CONTENT (TabView + pages)
             TabView(selection: $selection) {
-                ForEach(imageUrls.indices, id: \.self) { index in
+                ForEach(sources.indices, id: \.self) { index in
                     ZoomablePageImage(
-                        urlString: imageUrls[index],
+                        source: sources[index],
                         isPagingEnabled: $isPagingEnabled
                     )
                     .tag(index)
@@ -387,13 +399,13 @@ struct SSProtector: View {
 // MARK: - 5. Helper Structs (Public yaparak dosya erişimini garantiye alıyoruz)
 
 struct ZoomablePageImage: View {
-    let urlString: String
+    let source: SecureImageSource
     @Binding var isPagingEnabled: Bool
     @State private var resetToken = UUID()
 
     var body: some View {
         ZoomableScrollImageView(
-            urlString: urlString,
+            source: source,
             resetToken: resetToken,
             onZoomChanged: { zoom in
                 isPagingEnabled = zoom <= 1.01
@@ -408,7 +420,7 @@ struct ZoomablePageImage: View {
 }
 
 struct ZoomableScrollImageView: UIViewRepresentable {
-    let urlString: String
+    let source: SecureImageSource
     let resetToken: UUID
     let onZoomChanged: (CGFloat) -> Void
 
@@ -443,7 +455,7 @@ struct ZoomableScrollImageView: UIViewRepresentable {
         doubleTap.numberOfTapsRequired = 2
         scrollView.addGestureRecognizer(doubleTap)
 
-        context.coordinator.load(urlString: urlString)
+        context.coordinator.load(source: source)
         context.coordinator.updatePanEnabled()
 
         return scrollView
@@ -463,7 +475,7 @@ struct ZoomableScrollImageView: UIViewRepresentable {
             context.coordinator.layoutImageIfPossible()
         }
 
-        context.coordinator.load(urlString: urlString)
+        context.coordinator.load(source: source)
         context.coordinator.updatePanEnabled()
     }
 
@@ -475,26 +487,38 @@ struct ZoomableScrollImageView: UIViewRepresentable {
         var onZoomChanged: ((CGFloat) -> Void)?
         var lastResetToken: UUID?
         var lastBoundsSize: CGSize = .zero
-        private var loadedURL: String?
+        private var loadedSource: SecureImageSource?
 
-        func load(urlString: String) {
-            guard loadedURL != urlString else { return }
-            loadedURL = urlString
+        func load(source: SecureImageSource) {
+            guard loadedSource != source else { return }
+            loadedSource = source
+
+            let urlString: String
+            switch source {
+            case .data(let data):
+                guard let image = UIImage(data: data) else { return }
+                show(image)
+                return
+            case .url(let value):
+                urlString = value
+            }
             guard let url = URL(string: urlString) else { return }
 
             KingfisherManager.shared.retrieveImage(with: url) { [weak self] result in
                 guard let self = self else { return }
                 switch result {
                 case .success(let value):
-                    DispatchQueue.main.async {
-                        self.imageView?.image = value.image
-                        self.resetZoom(animated: false)
-                        self.layoutImageIfPossible()
-                        self.updatePanEnabled()
-                    }
+                    DispatchQueue.main.async { self.show(value.image) }
                 case .failure: break
                 }
             }
+        }
+
+        private func show(_ image: UIImage) {
+            imageView?.image = image
+            resetZoom(animated: false)
+            layoutImageIfPossible()
+            updatePanEnabled()
         }
 
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
