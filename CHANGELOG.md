@@ -1,3 +1,7 @@
+## 2.0.17 - 2026-12-09
+
+* SecureImageViewer (iOS): bellekteki görsel siyah ekranda kalıyordu (#102)
+
 ## 2.0.16 - 2026-12-08
 
 * CoreImageViewer.memory: isSecure desteği (ekran görüntüsü engeli) (#101)
