@@ -419,13 +419,31 @@ struct ZoomablePageImage: View {
     }
 }
 
+// Boyutu degisince haber veren scroll view. Bellekteki gorsel (Data) makeUIView
+// icinde, view daha boyut almadan yuklenir; ilk yerlesim burada yapilir.
+// SwiftUI updateUIView'i UIKit yerlesiminden sonra cagirmayabilir.
+final class LayoutAwareScrollView: UIScrollView {
+    var onSizeChange: (() -> Void)?
+    private var lastSize: CGSize = .zero
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.size != lastSize else { return }
+        lastSize = bounds.size
+        onSizeChange?()
+    }
+}
+
 struct ZoomableScrollImageView: UIViewRepresentable {
     let source: SecureImageSource
     let resetToken: UUID
     let onZoomChanged: (CGFloat) -> Void
 
     func makeUIView(context: Context) -> UIScrollView {
-        let scrollView = UIScrollView()
+        let scrollView = LayoutAwareScrollView()
+        scrollView.onSizeChange = { [weak coordinator = context.coordinator] in
+            coordinator?.layoutImageIfPossible()
+        }
         scrollView.delegate = context.coordinator
         scrollView.backgroundColor = .black
         scrollView.minimumZoomScale = 1
