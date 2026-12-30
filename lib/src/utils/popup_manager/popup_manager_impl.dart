@@ -1861,12 +1861,12 @@ class PopupManager implements IPopupManager {
   /// If [id] is not provided hides latest one
   @override
   void hidePopup<T>({String? id, T? result}) {
-    assert(
-      id == null || _popupRoutes.where((element) => element.id == id).isNotEmpty,
-      'Tried to close loader with id: $id which does not exist',
-    );
-
+    // Popup zaten kapanmis olabilir: kullanici asagi kaydirip ya da geri
+    // tusuyla kapatti ([_onCompleted] listeden sildi), cagiran ise isi
+    // bitince yine kapatmaya calisiyor. Bu durumda yapilacak bir sey yok;
+    // eskiden release'te `removeAt(-1)` RangeError atiyordu.
     if (id == null) {
+      if (_popupRoutes.isEmpty) return;
       final removedR = _popupRoutes.removeLast() as Route;
 
       (removedR as ICorePopupController).completer.complete(result);
@@ -1880,6 +1880,7 @@ class PopupManager implements IPopupManager {
       return;
     }
     final routeIndex = _popupRoutes.indexWhere((element) => element.id == id);
+    if (routeIndex == -1) return;
     final removedR = _popupRoutes.removeAt(routeIndex) as Route;
 
     (removedR as ICorePopupController).completer.complete(result);
