@@ -597,6 +597,28 @@ void main() {
       expect(find.text('Action 1'), findsNothing);
     });
   });
+  testWidgets('hidePopup on an already closed popup does nothing', (tester) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
+    final popupManager = PopupManager(navigatorKey: navigatorKey);
+    await tester.pumpWidget(MaterialApp(navigatorKey: navigatorKey, home: const Scaffold()));
+
+    final id = UniqueKey().toString();
+    unawaited(popupManager.showModalBottomSheet<void>(id: id, builder: (_) => const SizedBox(height: 100, child: Text('sheet'))));
+    await tester.pumpAndSettle();
+    expect(find.text('sheet'), findsOneWidget);
+
+    // Closed by the user (back button), not through the manager.
+    navigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(popupManager.isPopupOpen(id: id), isFalse);
+
+    popupManager
+      ..hidePopup<void>(id: id)
+      ..hidePopup<void>();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Scaffold), findsOneWidget);
+  });
 }
 
 class _SearchOption with SelectableSearchMixin {

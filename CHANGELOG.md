@@ -1,3 +1,7 @@
+## 2.0.19 - 2026-12-30
+
+* PopupManager: kapanmış popup'ı yeniden kapatınca çökme (#104)
+
 ## 2.0.18 - 2026-12-30
 
 * PermissionManager: izin sayfası sonuçsuz kapanınca çökme (#103)
