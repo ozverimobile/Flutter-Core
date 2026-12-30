@@ -138,7 +138,10 @@ class CorePermissionManager implements ICorePermissionManager {
         builder: permissionWidget,
       );
     }
-    return result!;
+    // Sayfa sonuc vermeden kapanabilir: Android geri tusu / hareketi
+    // (`isDismissible: false` yalnizca disari dokunmayi engeller) ya da
+    // disaridan kapatma. O zaman iznin guncel durumu doner.
+    return result ?? await getPermissionStatus(permission: permission);
   }
 
   /// Shows a full screen page (dialog on tablets) listing [permissions] and requests them sequentially.
