@@ -68,6 +68,20 @@ void main() {
     expect(result, CorePermissionStatus.neverPrompted);
   });
 
+  testWidgets('closed without a result (back button) returns the current status', (tester) async {
+    await pumpApp(tester);
+    CorePermissionStatus? result;
+    Object? error;
+    unawaited(manager.requestPermission(permission: CorePermission.microphone).then((value) => result = value, onError: (Object e) => error = e));
+    await tester.pumpAndSettle();
+
+    navigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+
+    expect(error, isNull);
+    expect(result, CorePermissionStatus.neverPrompted);
+  });
+
   testWidgets('permanently denied: explains it and offers the settings', (tester) async {
     systemStatus = PermissionStatus.permanentlyDenied;
     await pumpApp(tester);

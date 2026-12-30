@@ -1,3 +1,7 @@
+## 2.0.18 - 2026-12-30
+
+* PermissionManager: izin sayfası sonuçsuz kapanınca çökme (#103)
+
 ## 2.0.17 - 2026-12-09
 
 * SecureImageViewer (iOS): bellekteki görsel siyah ekranda kalıyordu (#102)
